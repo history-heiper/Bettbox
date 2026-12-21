@@ -1,0 +1,83 @@
+name: Build Mist Glass APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Apply Mist Glass patch
+        shell: bash
+        run: |
+          if [ -f mist-glass.patch ]; then
+            git apply --check mist-glass.patch
+            git apply mist-glass.patch
+            echo "Mist Glass patch applied."
+          else
+            echo "mist-glass.patch not found; building repository source as-is."
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Setup Android SDK packages
+        shell: bash
+        run: |
+          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" "platform-tools"
+          echo "ANDROID_NDK=${ANDROID_SDK_ROOT}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Get dependencies and generate code
+        shell: bash
+        run: |
+          flutter pub get
+          dart run build_runner build
+
+      - name: Build Android native core (arm64)
+        shell: bash
+        run: dart setup.dart android --arch arm64 --out core
+
+      - name: Build release APK
+        shell: bash
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=APP_ENV=stable
+
+      - name: Build debug APK (coexists with official app)
+        shell: bash
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define=APP_ENV=stable
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bettbox-MistGlass-APK
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
