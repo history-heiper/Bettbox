@@ -1,0 +1,1637 @@
+diff --git a/lib/application.dart b/lib/application.dart
+index 8a2d03200fc997fd6304236fb2436c8cd5af8c2d..82509e71ae275177c9061d8e66625c2eae0f6203 100644
+--- a/lib/application.dart
++++ b/lib/application.dart
+@@ -6,6 +6,7 @@ import 'package:bett_box/clash/clash.dart';
+ import 'package:bett_box/common/common.dart';
+ import 'package:bett_box/common/external_control.dart';
+ import 'package:bett_box/common/theme.dart';
++import 'package:bett_box/enum/enum.dart';
+ import 'package:bett_box/l10n/l10n.dart';
+ import 'package:bett_box/manager/hotkey_manager.dart';
+ import 'package:bett_box/manager/manager.dart';
+@@ -67,22 +68,35 @@ class ApplicationState extends ConsumerState<Application>
+     ),
+   );
+ 
+-  final Map<Brightness, ((ColorScheme, String?), ThemeData)> _themeCache = {};
++  final Map<Brightness, ((ColorScheme, String?, UiStyle), ThemeData)>
++  _themeCache = {};
+ 
+-  ThemeData _themeOf(ColorScheme colorScheme, String? fontFamily) {
+-    final key = (colorScheme, fontFamily);
++  ThemeData _themeOf(
++    ColorScheme colorScheme,
++    String? fontFamily,
++    UiStyle uiStyle,
++  ) {
++    final key = (colorScheme, fontFamily, uiStyle);
+     final cached = _themeCache[colorScheme.brightness];
+     if (cached != null && cached.$1 == key) {
+       return cached.$2;
+     }
+-    final theme = _buildTheme(colorScheme, fontFamily);
++    final theme = _buildTheme(colorScheme, fontFamily, uiStyle);
+     _themeCache[colorScheme.brightness] = (key, theme);
+     return theme;
+   }
+ 
+-  ThemeData _buildTheme(ColorScheme colorScheme, String? fontFamily) {
++  ThemeData _buildTheme(
++    ColorScheme colorScheme,
++    String? fontFamily,
++    UiStyle uiStyle,
++  ) {
+     final isLight = colorScheme.brightness == Brightness.light;
+     return ThemeData(
++      extensions: [
++        if (uiStyle == UiStyle.mistGlass)
++          MistGlassTokens.fromScheme(colorScheme),
++      ],
+       useMaterial3: true,
+       splashFactory: InkRipple.splashFactory,
+       pageTransitionsTheme: _pageTransitionsTheme,
+@@ -427,8 +441,16 @@ class ApplicationState extends ConsumerState<Application>
+                     utils.getLocaleForString(locale) ?? utils.getSystemLocale(),
+                 supportedLocales: AppLocalizations.delegate.supportedLocales,
+                 themeMode: themeProps.themeMode,
+-                theme: _themeOf(lightColorScheme, fontFamily),
+-                darkTheme: _themeOf(darkColorScheme, fontFamily),
++                theme: _themeOf(
++                  lightColorScheme,
++                  fontFamily,
++                  themeProps.uiStyle,
++                ),
++                darkTheme: _themeOf(
++                  darkColorScheme,
++                  fontFamily,
++                  themeProps.uiStyle,
++                ),
+                 home: child!,
+               ),
+             );
+diff --git a/lib/common/common.dart b/lib/common/common.dart
+index 376f8fd15c84735159cb72d40bffa6b799c9dbfd..8bbec2db6d9378fdc3345898acda8e285dbd6f20 100644
+--- a/lib/common/common.dart
++++ b/lib/common/common.dart
+@@ -26,6 +26,7 @@ export 'link.dart';
+ export 'managed_script.dart';
+ export 'lock.dart';
+ export 'measure.dart';
++export 'mist_glass.dart';
+ export 'mixin.dart';
+ export 'navigation.dart';
+ export 'navigator.dart';
+diff --git a/lib/common/mist_glass.dart b/lib/common/mist_glass.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..430ac1169a07d4847fbca40385f0286fa56015bb
+--- /dev/null
++++ b/lib/common/mist_glass.dart
+@@ -0,0 +1,279 @@
++import 'package:material_ui/material_ui.dart';
++
++/// Design tokens for the "Mist Glass" (雾光玻璃) UI style.
++///
++/// The tokens are attached to [ThemeData.extensions] when the user selects
++/// [UiStyle.mistGlass]. Components look them up through [MistGlassContext.mistGlass]
++/// and fall back to the original "classic" look when they are absent.
++///
++/// No bitmap assets are used: the background gradient and light blobs are
++/// generated from the active color scheme, so switching the primary color or
++/// light/dark mode re-tints the whole style automatically.
++class MistGlassTokens extends ThemeExtension<MistGlassTokens> {
++  const MistGlassTokens({
++    required this.pageGradient,
++    required this.blobPrimary,
++    required this.blobWarm,
++    required this.glassFill,
++    required this.glassSelectedFill,
++    required this.glassBorder,
++    required this.glassShadowColor,
++    required this.glassShadowBlur,
++    required this.glassShadowSpread,
++    required this.glassShadowOffset,
++    required this.navFill,
++    required this.navBorder,
++    required this.navShadowColor,
++    required this.navShadowBlur,
++    required this.navShadowSpread,
++    required this.navShadowOffset,
++    required this.cardRadius,
++    required this.cardBlurSigma,
++    required this.navBlurSigma,
++    required this.accentWarm,
++    required this.accentLime,
++  });
++
++  final LinearGradient pageGradient;
++  final Color blobPrimary;
++  final Color blobWarm;
++  final Color glassFill;
++  final Color glassSelectedFill;
++  final Color glassBorder;
++  final Color glassShadowColor;
++  final double glassShadowBlur;
++  final double glassShadowSpread;
++  final Offset glassShadowOffset;
++  final Color navFill;
++  final Color navBorder;
++  final Color navShadowColor;
++  final double navShadowBlur;
++  final double navShadowSpread;
++  final Offset navShadowOffset;
++  final double cardRadius;
++  final double cardBlurSigma;
++  final double navBlurSigma;
++  final Color accentWarm;
++  final Color accentLime;
++
++  List<BoxShadow> get glassShadows => [
++    BoxShadow(
++      color: glassShadowColor,
++      blurRadius: glassShadowBlur,
++      spreadRadius: glassShadowSpread,
++      offset: glassShadowOffset,
++    ),
++  ];
++
++  List<BoxShadow> get navShadows => [
++    BoxShadow(
++      color: navShadowColor,
++      blurRadius: navShadowBlur,
++      spreadRadius: navShadowSpread,
++      offset: navShadowOffset,
++    ),
++  ];
++
++  factory MistGlassTokens.fromScheme(ColorScheme scheme) {
++    final isLight = scheme.brightness == Brightness.light;
++    final primary = scheme.primary;
++    if (isLight) {
++      final top = Color.alphaBlend(
++        primary.withValues(alpha: 0.10),
++        const Color(0xFFEDF5FF),
++      );
++      final middle = Color.alphaBlend(
++        primary.withValues(alpha: 0.03),
++        const Color(0xFFF8FBFF),
++      );
++      final bottom = Color.alphaBlend(
++        primary.withValues(alpha: 0.12),
++        const Color(0xFFE8F1FF),
++      );
++      return MistGlassTokens(
++        pageGradient: LinearGradient(
++          begin: Alignment.topLeft,
++          end: Alignment.bottomRight,
++          colors: [top, middle, bottom],
++          stops: const [0.0, 0.55, 1.0],
++        ),
++        blobPrimary: primary.withValues(alpha: 0.18),
++        blobWarm: const Color(0xFFFFB07C).withValues(alpha: 0.20),
++        glassFill: Color.alphaBlend(
++          primary.withValues(alpha: 0.06),
++          Colors.white.withValues(alpha: 0.62),
++        ),
++        glassSelectedFill: Color.alphaBlend(
++          primary.withValues(alpha: 0.18),
++          Colors.white.withValues(alpha: 0.68),
++        ),
++        glassBorder: Color.alphaBlend(
++          primary.withValues(alpha: 0.20),
++          Colors.white.withValues(alpha: 0.88),
++        ),
++        glassShadowColor: scheme.shadow.withValues(alpha: 0.10),
++        glassShadowBlur: 24,
++        glassShadowSpread: -4,
++        glassShadowOffset: const Offset(0, 10),
++        navFill: Color.alphaBlend(
++          primary.withValues(alpha: 0.07),
++          Colors.white.withValues(alpha: 0.72),
++        ),
++        navBorder: Color.alphaBlend(
++          primary.withValues(alpha: 0.16),
++          Colors.white.withValues(alpha: 0.90),
++        ),
++        navShadowColor: scheme.shadow.withValues(alpha: 0.12),
++        navShadowBlur: 26,
++        navShadowSpread: -2,
++        navShadowOffset: const Offset(0, 10),
++        cardRadius: 26,
++        cardBlurSigma: 16,
++        navBlurSigma: 20,
++        accentWarm: const Color(0xFFFF9361),
++        accentLime: const Color(0xFFD7EE86),
++      );
++    }
++    final top = Color.alphaBlend(
++      primary.withValues(alpha: 0.10),
++      const Color(0xFF071426),
++    );
++    final middle = Color.alphaBlend(
++      primary.withValues(alpha: 0.05),
++      const Color(0xFF0B1A2E),
++    );
++    final bottom = Color.alphaBlend(
++      primary.withValues(alpha: 0.14),
++      const Color(0xFF0E2340),
++    );
++    final baseFill = const Color(0xFF152C4A);
++    return MistGlassTokens(
++      pageGradient: LinearGradient(
++        begin: Alignment.topLeft,
++        end: Alignment.bottomRight,
++        colors: [top, middle, bottom],
++        stops: const [0.0, 0.55, 1.0],
++      ),
++      blobPrimary: primary.withValues(alpha: 0.30),
++      blobWarm: const Color(0xFFFF8E5C).withValues(alpha: 0.15),
++      glassFill: baseFill.withValues(alpha: 0.62),
++      glassSelectedFill: Color.alphaBlend(
++        primary.withValues(alpha: 0.22),
++        baseFill.withValues(alpha: 0.68),
++      ),
++      glassBorder: Colors.white.withValues(alpha: 0.14),
++      glassShadowColor: Colors.black.withValues(alpha: 0.35),
++      glassShadowBlur: 26,
++      glassShadowSpread: -4,
++      glassShadowOffset: const Offset(0, 12),
++      navFill: const Color(0xFF0D1E35).withValues(alpha: 0.82),
++      navBorder: Colors.white.withValues(alpha: 0.16),
++      navShadowColor: Colors.black.withValues(alpha: 0.40),
++      navShadowBlur: 28,
++      navShadowSpread: -2,
++      navShadowOffset: const Offset(0, 10),
++      cardRadius: 26,
++      cardBlurSigma: 16,
++      navBlurSigma: 22,
++      accentWarm: const Color(0xFFFFA06F),
++      accentLime: const Color(0xFFCDEB79),
++    );
++  }
++
++  @override
++  MistGlassTokens copyWith({
++    LinearGradient? pageGradient,
++    Color? blobPrimary,
++    Color? blobWarm,
++    Color? glassFill,
++    Color? glassSelectedFill,
++    Color? glassBorder,
++    Color? glassShadowColor,
++    double? glassShadowBlur,
++    double? glassShadowSpread,
++    Offset? glassShadowOffset,
++    Color? navFill,
++    Color? navBorder,
++    Color? navShadowColor,
++    double? navShadowBlur,
++    double? navShadowSpread,
++    Offset? navShadowOffset,
++    double? cardRadius,
++    double? cardBlurSigma,
++    double? navBlurSigma,
++    Color? accentWarm,
++    Color? accentLime,
++  }) {
++    return MistGlassTokens(
++      pageGradient: pageGradient ?? this.pageGradient,
++      blobPrimary: blobPrimary ?? this.blobPrimary,
++      blobWarm: blobWarm ?? this.blobWarm,
++      glassFill: glassFill ?? this.glassFill,
++      glassSelectedFill: glassSelectedFill ?? this.glassSelectedFill,
++      glassBorder: glassBorder ?? this.glassBorder,
++      glassShadowColor: glassShadowColor ?? this.glassShadowColor,
++      glassShadowBlur: glassShadowBlur ?? this.glassShadowBlur,
++      glassShadowSpread: glassShadowSpread ?? this.glassShadowSpread,
++      glassShadowOffset: glassShadowOffset ?? this.glassShadowOffset,
++      navFill: navFill ?? this.navFill,
++      navBorder: navBorder ?? this.navBorder,
++      navShadowColor: navShadowColor ?? this.navShadowColor,
++      navShadowBlur: navShadowBlur ?? this.navShadowBlur,
++      navShadowSpread: navShadowSpread ?? this.navShadowSpread,
++      navShadowOffset: navShadowOffset ?? this.navShadowOffset,
++      cardRadius: cardRadius ?? this.cardRadius,
++      cardBlurSigma: cardBlurSigma ?? this.cardBlurSigma,
++      navBlurSigma: navBlurSigma ?? this.navBlurSigma,
++      accentWarm: accentWarm ?? this.accentWarm,
++      accentLime: accentLime ?? this.accentLime,
++    );
++  }
++
++  @override
++  MistGlassTokens lerp(ThemeExtension<MistGlassTokens>? other, double t) {
++    if (other is! MistGlassTokens) return this;
++    return MistGlassTokens(
++      pageGradient: LinearGradient.lerp(pageGradient, other.pageGradient, t)!,
++      blobPrimary: Color.lerp(blobPrimary, other.blobPrimary, t)!,
++      blobWarm: Color.lerp(blobWarm, other.blobWarm, t)!,
++      glassFill: Color.lerp(glassFill, other.glassFill, t)!,
++      glassSelectedFill: Color.lerp(
++        glassSelectedFill,
++        other.glassSelectedFill,
++        t,
++      )!,
++      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
++      glassShadowColor: Color.lerp(
++        glassShadowColor,
++        other.glassShadowColor,
++        t,
++      )!,
++      glassShadowBlur:
++          glassShadowBlur + (other.glassShadowBlur - glassShadowBlur) * t,
++      glassShadowSpread:
++          glassShadowSpread + (other.glassShadowSpread - glassShadowSpread) * t,
++      glassShadowOffset: Offset.lerp(
++        glassShadowOffset,
++        other.glassShadowOffset,
++        t,
++      )!,
++      navFill: Color.lerp(navFill, other.navFill, t)!,
++      navBorder: Color.lerp(navBorder, other.navBorder, t)!,
++      navShadowColor: Color.lerp(navShadowColor, other.navShadowColor, t)!,
++      navShadowBlur: navShadowBlur + (other.navShadowBlur - navShadowBlur) * t,
++      navShadowSpread:
++          navShadowSpread + (other.navShadowSpread - navShadowSpread) * t,
++      navShadowOffset: Offset.lerp(navShadowOffset, other.navShadowOffset, t)!,
++      cardRadius: cardRadius + (other.cardRadius - cardRadius) * t,
++      cardBlurSigma: cardBlurSigma + (other.cardBlurSigma - cardBlurSigma) * t,
++      navBlurSigma: navBlurSigma + (other.navBlurSigma - navBlurSigma) * t,
++      accentWarm: Color.lerp(accentWarm, other.accentWarm, t)!,
++      accentLime: Color.lerp(accentLime, other.accentLime, t)!,
++    );
++  }
++}
++
++extension MistGlassContext on BuildContext {
++  /// Non-null only while the "Mist Glass" UI style is active.
++  MistGlassTokens? get mistGlass => Theme.of(this).extension<MistGlassTokens>();
++}
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index d28ed3248002a5d870cfae07cbeceb8888a212d5..0e4cacad071b52266f32a05b594ce9b4eea9112c 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -877,3 +877,5 @@ enum WallpaperPage {
+ enum WallpaperSidebar { card, fade, none }
+ 
+ enum ActionStyle { plain, circle, group, capsule }
++
++enum UiStyle { mistGlass, classic }
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index 3d8fa570a6cb4c1b8d9a41c060234b399f633c02..2a55e38193020ca05a809c0d710261f1123f8eb1 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -501,6 +501,9 @@ abstract class ThemeProps with _$ThemeProps {
+     @JsonKey(unknownEnumValue: ActionStyle.plain)
+     @Default(ActionStyle.capsule)
+     ActionStyle actionStyle,
++    @JsonKey(unknownEnumValue: UiStyle.mistGlass)
++    @Default(UiStyle.mistGlass)
++    UiStyle uiStyle,
+   }) = _ThemeProps;
+ 
+   factory ThemeProps.fromJson(Map<String, Object?> json) =>
+diff --git a/lib/pages/home.dart b/lib/pages/home.dart
+index 14325efa5bbc550a062ce4bc1d20f3b93b86b729..2377e906e5809af3d4102679811e3e9c5b26de4a 100644
+--- a/lib/pages/home.dart
++++ b/lib/pages/home.dart
+@@ -185,8 +185,15 @@ class _HomePageState extends State<HomePage> {
+               ),
+             );
+           }
++          final useMistUnderlay =
++              isMobile &&
++              context.mistGlass != null &&
++              WallpaperScope.opacityOf(context) == null;
++          if (useMistUnderlay) {
++            bodyWidget = MistPageBackground(child: bodyWidget);
++          }
+           return Material(
+-            color: isMobile
++            color: isMobile && !useMistUnderlay
+                 ? context.colorScheme.pageColor
+                 : Colors.transparent,
+             child: bodyWidget,
+diff --git a/lib/views/dashboard/dashboard.dart b/lib/views/dashboard/dashboard.dart
+index bebfb51ec91e891535272dac3d0c2857e24bc1d8..9d9a330a7de4edf3d30ee54e2fb3ed2dac6b10e6 100644
+--- a/lib/views/dashboard/dashboard.dart
++++ b/lib/views/dashboard/dashboard.dart
+@@ -504,12 +504,16 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
+                 ),
+               );
+ 
+-              return DashboardWidgetMetrics(
++              Widget content = DashboardWidgetMetrics(
+                 unitHeight: unitHeight,
+                 spacing: spacing,
+                 columns: columns,
+                 child: dashboardContent,
+               );
++              if (isMobileView && context.mistGlass != null) {
++                content = MistGlassScope(blurCards: true, child: content);
++              }
++              return content;
+             },
+           ),
+         ),
+diff --git a/lib/views/theme.dart b/lib/views/theme.dart
+index f95683826c7aacd05f7a9adb33f8b63611e2bc27..5a9ffa4374fac1e0c056135d1872584520525185 100644
+--- a/lib/views/theme.dart
++++ b/lib/views/theme.dart
+@@ -53,11 +53,16 @@ class ThemeView extends ConsumerWidget {
+       const _TextScaleFactorItem(),
+     ];
+ 
++    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+     final items = <Widget>[
+       ...generateSection(
+         title: appLocalizations.themeMode,
+         items: [const _ThemeModeItem()],
+       ),
++      ...generateSection(
++        title: isZh ? '界面风格' : 'Interface style',
++        items: [const _UiStyleItem()],
++      ),
+       ...generateSection(
+         title: appLocalizations.actionStyle,
+         items: [const _ActionStyleItem()],
+@@ -117,6 +122,249 @@ class _ThemeModeItem extends ConsumerWidget {
+   }
+ }
+ 
++class _UiStyleItem extends ConsumerWidget {
++  const _UiStyleItem();
++
++  String _labelOf(BuildContext context, UiStyle style) {
++    final isZh = Localizations.localeOf(context).languageCode == 'zh';
++    return switch (style) {
++      UiStyle.mistGlass => isZh ? '雾光玻璃' : 'Mist Glass',
++      UiStyle.classic => isZh ? '经典' : 'Classic',
++    };
++  }
++
++  @override
++  Widget build(BuildContext context, WidgetRef ref) {
++    final uiStyle = ref.watch(
++      themeSettingProvider.select((state) => state.uiStyle),
++    );
++    return Padding(
++      padding: const EdgeInsets.all(16),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: [
++          _UiStylePreview(style: uiStyle),
++          const SizedBox(height: 12),
++          SegmentButtonGroup<UiStyle>(
++            maxWidth: 480,
++            options: [
++              for (final style in UiStyle.values)
++                SegmentOption(value: style, label: _labelOf(context, style)),
++            ],
++            selected: uiStyle,
++            onSelected: (style) {
++              ref
++                  .read(themeSettingProvider.notifier)
++                  .updateState((state) => state.copyWith(uiStyle: style));
++            },
++          ),
++        ],
++      ),
++    );
++  }
++}
++
++/// Small in-place demo so the two UI styles can be told apart even when a
++/// custom wallpaper is active. Purely decorative and non-interactive.
++class _UiStylePreview extends StatelessWidget {
++  const _UiStylePreview({required this.style});
++
++  final UiStyle style;
++
++  @override
++  Widget build(BuildContext context) {
++    final scheme = Theme.of(context).colorScheme;
++    final isLight = scheme.brightness == Brightness.light;
++    final isMist = style == UiStyle.mistGlass;
++    final tokens = MistGlassTokens.fromScheme(scheme);
++    final cardFill = isMist ? tokens.glassFill : scheme.cardColor;
++    final cardBorder = isMist
++        ? tokens.glassBorder
++        : scheme.outlineVariant.withValues(alpha: isLight ? 0.65 : 0.35);
++    final navFill = isMist
++        ? tokens.navFill
++        : scheme.cardColor.withValues(alpha: isLight ? 0.92 : 0.9);
++    final navBorder = isMist
++        ? tokens.navBorder
++        : scheme.outlineVariant.withValues(alpha: isLight ? 0.4 : 0.25);
++    final radius = isMist ? 18.0 : 14.0;
++    final lineColor = scheme.onSurfaceVariant.withValues(alpha: 0.28);
++    final preview = ClipRRect(
++      borderRadius: BorderRadius.circular(isMist ? 22 : 16),
++      child: SizedBox(
++        height: 126,
++        child: Stack(
++          fit: StackFit.expand,
++          children: [
++            DecoratedBox(
++              decoration: BoxDecoration(
++                color: isMist ? null : scheme.pageColor,
++                gradient: isMist ? tokens.pageGradient : null,
++              ),
++            ),
++            if (isMist) ...[
++              Positioned(
++                top: -28,
++                right: -18,
++                child: _previewBlob(84, tokens.blobPrimary),
++              ),
++              Positioned(
++                bottom: -34,
++                left: -18,
++                child: _previewBlob(84, tokens.blobWarm),
++              ),
++            ],
++            Padding(
++              padding: const EdgeInsets.all(12),
++              child: Column(
++                children: [
++                  Expanded(
++                    child: Row(
++                      children: [
++                        Expanded(
++                          child: _UiStylePreviewCard(
++                            fill: cardFill,
++                            border: cardBorder,
++                            radius: radius,
++                            lineColor: lineColor,
++                            icon: Icons.speed_rounded,
++                            iconColor: scheme.primary,
++                          ),
++                        ),
++                        const SizedBox(width: 8),
++                        Expanded(
++                          child: _UiStylePreviewCard(
++                            fill: cardFill,
++                            border: cardBorder,
++                            radius: radius,
++                            lineColor: lineColor,
++                            icon: Icons.memory_rounded,
++                            iconColor: scheme.primary,
++                          ),
++                        ),
++                      ],
++                    ),
++                  ),
++                  const SizedBox(height: 8),
++                  Container(
++                    height: 28,
++                    decoration: BoxDecoration(
++                      color: navFill,
++                      borderRadius: BorderRadius.circular(14),
++                      border: Border.all(color: navBorder),
++                    ),
++                    alignment: Alignment.center,
++                    child: Row(
++                      mainAxisAlignment: MainAxisAlignment.center,
++                      children: [
++                        Container(
++                          width: 24,
++                          height: 5,
++                          decoration: BoxDecoration(
++                            color: scheme.primary,
++                            borderRadius: BorderRadius.circular(3),
++                          ),
++                        ),
++                        const SizedBox(width: 9),
++                        for (var i = 0; i < 3; i++) ...[
++                          Container(
++                            width: 5,
++                            height: 5,
++                            decoration: BoxDecoration(
++                              color: scheme.onSurfaceVariant.withValues(
++                                alpha: 0.4,
++                              ),
++                              shape: BoxShape.circle,
++                            ),
++                          ),
++                          if (i < 2) const SizedBox(width: 9),
++                        ],
++                      ],
++                    ),
++                  ),
++                ],
++              ),
++            ),
++          ],
++        ),
++      ),
++    );
++    return AnimatedSwitcher(
++      duration: const Duration(milliseconds: 220),
++      child: KeyedSubtree(key: ValueKey(style), child: preview),
++    );
++  }
++
++  Widget _previewBlob(double size, Color color) {
++    return IgnorePointer(
++      child: Container(
++        width: size,
++        height: size,
++        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
++      ),
++    );
++  }
++}
++
++class _UiStylePreviewCard extends StatelessWidget {
++  const _UiStylePreviewCard({
++    required this.fill,
++    required this.border,
++    required this.radius,
++    required this.lineColor,
++    required this.icon,
++    required this.iconColor,
++  });
++
++  final Color fill;
++  final Color border;
++  final double radius;
++  final Color lineColor;
++  final IconData icon;
++  final Color iconColor;
++
++  @override
++  Widget build(BuildContext context) {
++    return Container(
++      padding: const EdgeInsets.all(10),
++      decoration: BoxDecoration(
++        color: fill,
++        borderRadius: BorderRadius.circular(radius),
++        border: Border.all(color: border),
++      ),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        mainAxisAlignment: MainAxisAlignment.center,
++        children: [
++          Icon(icon, size: 16, color: iconColor),
++          const SizedBox(height: 8),
++          FractionallySizedBox(
++            widthFactor: 0.72,
++            child: Container(
++              height: 6,
++              decoration: BoxDecoration(
++                color: lineColor,
++                borderRadius: BorderRadius.circular(3),
++              ),
++            ),
++          ),
++          const SizedBox(height: 5),
++          FractionallySizedBox(
++            widthFactor: 0.46,
++            child: Container(
++              height: 5,
++              decoration: BoxDecoration(
++                color: lineColor.withValues(alpha: 0.65),
++                borderRadius: BorderRadius.circular(3),
++              ),
++            ),
++          ),
++        ],
++      ),
++    );
++  }
++}
++
+ class _ActionStyleItem extends ConsumerWidget {
+   const _ActionStyleItem();
+ 
+diff --git a/lib/widgets/card.dart b/lib/widgets/card.dart
+index e5a7719524633b8a64732f03c164e0c793a4b2cb..859d33819d9eb5c05c47edc15bbc5f8fea3781b6 100644
+--- a/lib/widgets/card.dart
++++ b/lib/widgets/card.dart
+@@ -1,6 +1,9 @@
++import 'dart:ui' show ImageFilter;
++
+ import 'package:bett_box/common/common.dart';
+ import 'package:bett_box/enum/enum.dart';
+ import 'package:bett_box/widgets/fade_box.dart';
++import 'package:bett_box/widgets/mist_glass.dart';
+ import 'package:bett_box/widgets/wallpaper.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+@@ -159,7 +162,18 @@ class CommonCard extends StatelessWidget {
+         strokeAlign: BorderSide.strokeAlignInside,
+       );
+     }
+-    if (!isSelected && WallpaperScope.translucencyOf(context) != null) {
++    final tokens = context.mistGlass;
++    if (tokens != null) {
++      return BorderSide(
++        color: isSelected
++            ? colorScheme.primary.withValues(alpha: 0.85)
++            : tokens.glassBorder,
++        width: width,
++        strokeAlign: BorderSide.strokeAlignInside,
++      );
++    }
++    final hasWallpaper = WallpaperScope.translucencyOf(context) != null;
++    if (!isSelected && hasWallpaper) {
+       return WallpaperScope.borderSideOf(colorScheme);
+     }
+     if (elevated && !isSelected && !subtle) return BorderSide.none;
+@@ -180,6 +194,18 @@ class CommonCard extends StatelessWidget {
+ 
+   Color getBackgroundColor(BuildContext context, Set<WidgetState> states) {
+     final colorScheme = context.colorScheme;
++    final tokens = context.mistGlass;
++    if (tokens != null) {
++      final base = isSelected ? tokens.glassSelectedFill : tokens.glassFill;
++      final tint = states.contains(WidgetState.pressed)
++          ? 0.07
++          : (states.contains(WidgetState.hovered) ? 0.03 : 0.0);
++      if (tint == 0) return base;
++      return Color.alphaBlend(
++        colorScheme.primary.withValues(alpha: tint),
++        base,
++      );
++    }
+     final base = isSelected
+         ? Color.alphaBlend(
+             colorScheme.primary.withValues(
+@@ -201,7 +227,10 @@ class CommonCard extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    final actualRadius = radius ?? 24.0;
++    final tokens = context.mistGlass;
++    final hasWallpaper = WallpaperScope.translucencyOf(context) != null;
++    final glassTokens = tokens;
++    final actualRadius = radius ?? (tokens != null ? tokens.cardRadius : 24.0);
+     var childWidget = child;
+ 
+     if (info != null) {
+@@ -258,13 +287,26 @@ class CommonCard extends StatelessWidget {
+             : childWidget,
+       );
+ 
++      if (glassTokens != null && MistGlassScope.blurCardsOf(context)) {
++        card = ClipPath(
++          clipper: ShapeBorderClipper(shape: shape),
++          child: BackdropFilter(
++            filter: ImageFilter.blur(
++              sigmaX: glassTokens.cardBlurSigma,
++              sigmaY: glassTokens.cardBlurSigma,
++            ),
++            child: card,
++          ),
++        );
++      }
+       final hasShadows =
+-          (elevated || subtle) &&
+-          WallpaperScope.translucencyOf(context) == null;
++          (elevated || subtle) && (!hasWallpaper || glassTokens != null);
+       if (hasShadows) {
+-        final shadows = subtle
+-            ? (isLight ? _lightSubtleShadows : _darkSubtleShadows)
+-            : (isLight ? _lightShadows : _darkShadows);
++        final shadows = glassTokens != null
++            ? glassTokens.glassShadows
++            : (subtle
++                  ? (isLight ? _lightSubtleShadows : _darkSubtleShadows)
++                  : (isLight ? _lightShadows : _darkShadows));
+         card = DecoratedBox(
+           decoration: ShapeDecoration(shape: shape, shadows: shadows),
+           child: card,
+diff --git a/lib/widgets/google_bottom_nav_bar.dart b/lib/widgets/google_bottom_nav_bar.dart
+index 615c1f58874054910166836cf668df70b9c5bd39..23810b12468971b90b4edf92d71cb837ae03b8c0 100644
+--- a/lib/widgets/google_bottom_nav_bar.dart
++++ b/lib/widgets/google_bottom_nav_bar.dart
+@@ -1,4 +1,5 @@
+ import 'dart:math' as math;
++import 'dart:ui' show ImageFilter;
+ 
+ import 'package:bett_box/common/common.dart';
+ import 'package:bett_box/enum/enum.dart';
+@@ -213,9 +214,34 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
+     final onSurfaceVariantColor = colorScheme.onSurfaceVariant;
+ 
+     final opacity = WallpaperBackdrop.navBarOpacityOf(context);
+-    final navColor = navBarBodyColor(colorScheme)
+-        .withValues(alpha: opacity ?? 0.96);
++    final mistTokens = context.mistGlass;
++    final navColor = mistTokens != null
++        ? mistTokens.navFill
++        : navBarBodyColor(colorScheme).withValues(alpha: opacity ?? 0.96);
+     final shadowStrength = isLight ? 1.0 : 3.0;
++    final shadows = mistTokens != null
++        ? mistTokens.navShadows
++        : [
++            BoxShadow(
++              blurRadius: 24,
++              offset: const Offset(0, 8),
++              color: colorScheme.shadow.withValues(
++                alpha: 0.08 * shadowStrength,
++              ),
++            ),
++            BoxShadow(
++              blurRadius: 3,
++              offset: const Offset(0, 1),
++              color: colorScheme.shadow.withValues(
++                alpha: 0.04 * shadowStrength,
++              ),
++            ),
++          ];
++    final borderSide = mistTokens != null
++        ? BorderSide(color: mistTokens.navBorder, width: 1.0)
++        : (opacity == null || opacity == 1
++              ? const BorderSide(color: Colors.transparent)
++              : WallpaperScope.borderSideOf(colorScheme));
+ 
+     const itemTextStyle = TextStyle(
+       fontSize: 10.5,
+@@ -382,209 +408,190 @@ class _GoogleBottomNavBarState extends ConsumerState<GoogleBottomNavBar>
+                   borderRadius: BorderRadius.circular(barHeight / 2),
+                 );
+ 
+-                return RepaintBoundary(
+-                  child: DecoratedBox(
+-                    decoration: ShapeDecoration(
+-                      shape: barShape,
+-                      shadows: [
+-                        BoxShadow(
+-                          blurRadius: 24,
+-                          offset: const Offset(0, 8),
+-                          color: colorScheme.shadow.withValues(
+-                            alpha: 0.08 * shadowStrength,
+-                          ),
+-                        ),
+-                        BoxShadow(
+-                          blurRadius: 3,
+-                          offset: const Offset(0, 1),
+-                          color: colorScheme.shadow.withValues(
+-                            alpha: 0.04 * shadowStrength,
+-                          ),
+-                        ),
+-                      ],
+-                    ),
+-                    child: WallpaperPatch(
+-                      radius: barHeight / 2,
+-                      child: Container(
+-                        height: barHeight,
+-                        decoration: ShapeDecoration(
+-                          color: navColor,
+-                          shape: barShape.copyWith(
+-                            side: opacity == null || opacity == 1
+-                                ? const BorderSide(color: Colors.transparent)
+-                                : WallpaperScope.borderSideOf(colorScheme),
++                Widget bar = Container(
++                  height: barHeight,
++                  decoration: ShapeDecoration(
++                    color: navColor,
++                    shape: barShape.copyWith(side: borderSide),
++                  ),
++                  child: Stack(
++                    alignment: Alignment.centerLeft,
++                    children: [
++                      if (count > 0)
++                        Positioned.fill(
++                          child: RepaintBoundary(
++                            child: CustomPaint(
++                              painter: NavBarPillPainter(
++                                position: _posController,
++                                lift: _liftController,
++                                dragOffset: _dragOffset,
++                                count: count,
++                                slot: navBarSlotResistance,
++                                color: primaryColor,
++                                baseAlpha: isLight ? 0.12 : 0.20,
++                                activeAlpha: isLight ? 0.18 : 0.26,
++                              ),
++                            ),
+                           ),
+                         ),
+-                        child: Stack(
+-                          alignment: Alignment.centerLeft,
+-                          children: [
+-                            if (count > 0)
+-                              Positioned.fill(
+-                                child: RepaintBoundary(
+-                                  child: CustomPaint(
+-                                    painter: NavBarPillPainter(
+-                                      position: _posController,
+-                                      lift: _liftController,
+-                                      dragOffset: _dragOffset,
+-                                      count: count,
+-                                      slot: navBarSlotResistance,
+-                                      color: primaryColor,
+-                                      baseAlpha: isLight ? 0.12 : 0.20,
+-                                      activeAlpha: isLight ? 0.18 : 0.26,
+-                                    ),
+-                                  ),
+-                                ),
+-                              ),
+-                            RepaintBoundary(
+-                              child: AnimatedBuilder(
+-                                animation: Listenable.merge([
+-                                  _posController,
+-                                  _dragOffset,
+-                                  _pressedIndex,
+-                                  _liftController,
+-                                ]),
+-                                builder: (context, _) {
+-                                  final currentPos = navBarSlotResistance(
+-                                    _posController.value + _dragOffset.value,
+-                                    count,
+-                                  );
+-                                  final pressedIdx = _pressedIndex.value;
+-                                  final liftValue = _liftController.value;
+-
+-                                  final jumpFrom = _jumpFromIndex;
+-                                  final jumpTo = _jumpToIndex;
+-                                  final isNonAdjacentJump =
+-                                      jumpFrom != null &&
+-                                      jumpTo != null &&
+-                                      (jumpFrom - jumpTo).abs() > 1;
+-                                  final minJump = isNonAdjacentJump
+-                                      ? math.min(jumpFrom, jumpTo)
+-                                      : -1;
+-                                  final maxJump = isNonAdjacentJump
+-                                      ? math.max(jumpFrom, jumpTo)
+-                                      : -1;
+-
+-                                  return Row(
+-                                    children: List.generate(count, (index) {
+-                                      final item =
+-                                          widget.navigationItems[index];
+-                                      final isPressed = index == pressedIdx;
+-                                      final double itemScale;
+-                                      final Color itemColor;
+-                                      if (isNonAdjacentJump &&
+-                                          index > minJump &&
+-                                          index < maxJump) {
+-                                        itemScale = 1.0;
+-                                        itemColor = onSurfaceVariantColor;
+-                                      } else {
+-                                        final double selectFactor;
+-                                        if (isNonAdjacentJump) {
+-                                          if (index == jumpFrom) {
+-                                            final distFromOrigin =
+-                                                (currentPos - jumpFrom)
+-                                                    .abs()
+-                                                    .clamp(0.0, 1.0);
+-                                            selectFactor =
+-                                                1.0 -
+-                                                Curves.easeOut.transform(
+-                                                  distFromOrigin,
+-                                                );
+-                                          } else if (index == jumpTo) {
+-                                            final distToTarget =
+-                                                (currentPos - jumpTo)
+-                                                    .abs()
+-                                                    .clamp(0.0, 1.0);
+-                                            selectFactor =
+-                                                1.0 -
+-                                                Curves.easeOut.transform(
+-                                                  distToTarget,
+-                                                );
+-                                          } else {
+-                                            selectFactor = 0.0;
+-                                          }
+-                                        } else {
+-                                          final rawDist = (currentPos - index)
+-                                              .abs();
+-                                          if (rawDist >= 1.0) {
+-                                            selectFactor = 0.0;
+-                                          } else {
+-                                            final dist = rawDist.clamp(
+-                                              0.0,
+-                                              1.0,
+-                                            );
+-                                            selectFactor =
+-                                                1.0 -
+-                                                Curves.easeOut.transform(dist);
+-                                          }
+-                                        }
+-
+-                                        if (selectFactor <= 0.0 && !isPressed) {
+-                                          itemScale = 1.0;
+-                                          itemColor = onSurfaceVariantColor;
+-                                        } else {
+-                                          itemScale = isPressed
+-                                              ? (1.0 - 0.05 * liftValue)
+-                                              : (1.0 + 0.04 * selectFactor);
+-                                          itemColor = Color.lerp(
+-                                            onSurfaceVariantColor,
+-                                            primaryColor,
+-                                            selectFactor,
+-                                          )!;
+-                                        }
+-                                      }
+-
+-                                      return Expanded(
+-                                        child: Semantics(
+-                                          container: true,
+-                                          button: true,
+-                                          selected:
+-                                              index == widget.selectedIndex,
+-                                          onTap: () => _onSemanticTap(index),
+-                                          child: Center(
+-                                            child: Transform.scale(
+-                                              scale: itemScale,
+-                                              alignment: Alignment.center,
+-                                              child: Column(
+-                                                mainAxisSize: MainAxisSize.min,
+-                                                children: [
+-                                                  IconTheme(
+-                                                    data: IconThemeData(
+-                                                      color: itemColor,
+-                                                      size: 22,
+-                                                    ),
+-                                                    child:
+-                                                        context
+-                                                            .resolveIconWidget(
+-                                                              item.icon,
+-                                                            ) ??
+-                                                        item.icon,
+-                                                  ),
+-                                                  const SizedBox(height: 2),
+-                                                  Text(
+-                                                    localizedLabels[index],
+-                                                    style: itemTextStyle
+-                                                        .copyWith(
+-                                                          color: itemColor,
+-                                                        ),
+-                                                    maxLines: 1,
+-                                                    overflow:
+-                                                        TextOverflow.ellipsis,
+-                                                  ),
+-                                                ],
++                      RepaintBoundary(
++                        child: AnimatedBuilder(
++                          animation: Listenable.merge([
++                            _posController,
++                            _dragOffset,
++                            _pressedIndex,
++                            _liftController,
++                          ]),
++                          builder: (context, _) {
++                            final currentPos = navBarSlotResistance(
++                              _posController.value + _dragOffset.value,
++                              count,
++                            );
++                            final pressedIdx = _pressedIndex.value;
++                            final liftValue = _liftController.value;
++
++                            final jumpFrom = _jumpFromIndex;
++                            final jumpTo = _jumpToIndex;
++                            final isNonAdjacentJump =
++                                jumpFrom != null &&
++                                jumpTo != null &&
++                                (jumpFrom - jumpTo).abs() > 1;
++                            final minJump = isNonAdjacentJump
++                                ? math.min(jumpFrom, jumpTo)
++                                : -1;
++                            final maxJump = isNonAdjacentJump
++                                ? math.max(jumpFrom, jumpTo)
++                                : -1;
++
++                            return Row(
++                              children: List.generate(count, (index) {
++                                final item = widget.navigationItems[index];
++                                final isPressed = index == pressedIdx;
++                                final double itemScale;
++                                final Color itemColor;
++                                if (isNonAdjacentJump &&
++                                    index > minJump &&
++                                    index < maxJump) {
++                                  itemScale = 1.0;
++                                  itemColor = onSurfaceVariantColor;
++                                } else {
++                                  final double selectFactor;
++                                  if (isNonAdjacentJump) {
++                                    if (index == jumpFrom) {
++                                      final distFromOrigin =
++                                          (currentPos - jumpFrom).abs().clamp(
++                                            0.0,
++                                            1.0,
++                                          );
++                                      selectFactor =
++                                          1.0 -
++                                          Curves.easeOut.transform(
++                                            distFromOrigin,
++                                          );
++                                    } else if (index == jumpTo) {
++                                      final distToTarget = (currentPos - jumpTo)
++                                          .abs()
++                                          .clamp(0.0, 1.0);
++                                      selectFactor =
++                                          1.0 -
++                                          Curves.easeOut.transform(
++                                            distToTarget,
++                                          );
++                                    } else {
++                                      selectFactor = 0.0;
++                                    }
++                                  } else {
++                                    final rawDist = (currentPos - index).abs();
++                                    if (rawDist >= 1.0) {
++                                      selectFactor = 0.0;
++                                    } else {
++                                      final dist = rawDist.clamp(0.0, 1.0);
++                                      selectFactor =
++                                          1.0 - Curves.easeOut.transform(dist);
++                                    }
++                                  }
++
++                                  if (selectFactor <= 0.0 && !isPressed) {
++                                    itemScale = 1.0;
++                                    itemColor = onSurfaceVariantColor;
++                                  } else {
++                                    itemScale = isPressed
++                                        ? (1.0 - 0.05 * liftValue)
++                                        : (1.0 + 0.04 * selectFactor);
++                                    itemColor = Color.lerp(
++                                      onSurfaceVariantColor,
++                                      primaryColor,
++                                      selectFactor,
++                                    )!;
++                                  }
++                                }
++
++                                return Expanded(
++                                  child: Semantics(
++                                    container: true,
++                                    button: true,
++                                    selected: index == widget.selectedIndex,
++                                    onTap: () => _onSemanticTap(index),
++                                    child: Center(
++                                      child: Transform.scale(
++                                        scale: itemScale,
++                                        alignment: Alignment.center,
++                                        child: Column(
++                                          mainAxisSize: MainAxisSize.min,
++                                          children: [
++                                            IconTheme(
++                                              data: IconThemeData(
++                                                color: itemColor,
++                                                size: 22,
++                                              ),
++                                              child:
++                                                  context.resolveIconWidget(
++                                                    item.icon,
++                                                  ) ??
++                                                  item.icon,
++                                            ),
++                                            const SizedBox(height: 2),
++                                            Text(
++                                              localizedLabels[index],
++                                              style: itemTextStyle.copyWith(
++                                                color: itemColor,
+                                               ),
++                                              maxLines: 1,
++                                              overflow: TextOverflow.ellipsis,
+                                             ),
+-                                          ),
++                                          ],
+                                         ),
+-                                      );
+-                                    }),
+-                                  );
+-                                },
+-                              ),
+-                            ),
+-                          ],
++                                      ),
++                                    ),
++                                  ),
++                                );
++                              }),
++                            );
++                          },
+                         ),
+                       ),
++                    ],
++                  ),
++                );
++                if (mistTokens != null) {
++                  bar = ClipPath(
++                    clipper: ShapeBorderClipper(shape: barShape),
++                    child: BackdropFilter(
++                      filter: ImageFilter.blur(
++                        sigmaX: mistTokens.navBlurSigma,
++                        sigmaY: mistTokens.navBlurSigma,
++                      ),
++                      child: bar,
++                    ),
++                  );
++                }
++                return RepaintBoundary(
++                  child: DecoratedBox(
++                    decoration: ShapeDecoration(
++                      shape: barShape,
++                      shadows: shadows,
+                     ),
++                    child: WallpaperPatch(radius: barHeight / 2, child: bar),
+                   ),
+                 );
+               },
+diff --git a/lib/widgets/mist_glass.dart b/lib/widgets/mist_glass.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbb094826c41f4860de0d3d740fa932384b849ad
+--- /dev/null
++++ b/lib/widgets/mist_glass.dart
+@@ -0,0 +1,97 @@
++import 'package:bett_box/common/common.dart';
++import 'package:material_ui/material_ui.dart';
++
++/// Tells [CommonCard] whether it should paint a real backdrop blur.
++///
++/// Only the mobile dashboard turns this on, so long settings lists avoid the
++/// cost of a [BackdropFilter] per row.
++class MistGlassScope extends InheritedWidget {
++  const MistGlassScope({
++    super.key,
++    required this.blurCards,
++    required super.child,
++  });
++
++  final bool blurCards;
++
++  static bool blurCardsOf(BuildContext context) {
++    return context
++            .dependOnInheritedWidgetOfExactType<MistGlassScope>()
++            ?.blurCards ??
++        false;
++  }
++
++  @override
++  bool updateShouldNotify(MistGlassScope oldWidget) {
++    return blurCards != oldWidget.blurCards;
++  }
++}
++
++/// Page backdrop for the "Mist Glass" style: an icy gradient plus two soft
++/// program-generated light blobs. No image assets are bundled.
++class MistPageBackground extends StatelessWidget {
++  const MistPageBackground({super.key, required this.child});
++
++  final Widget child;
++
++  @override
++  Widget build(BuildContext context) {
++    final tokens = context.mistGlass;
++    if (tokens == null) return child;
++    return Stack(
++      fit: StackFit.passthrough,
++      children: [
++        Positioned.fill(
++          child: IgnorePointer(
++            child: RepaintBoundary(
++              child: DecoratedBox(
++                decoration: BoxDecoration(gradient: tokens.pageGradient),
++              ),
++            ),
++          ),
++        ),
++        Positioned(
++          top: -90,
++          right: -110,
++          child: IgnorePointer(
++            child: _MistBlob(size: 320, color: tokens.blobPrimary),
++          ),
++        ),
++        Positioned(
++          left: -130,
++          bottom: -140,
++          child: IgnorePointer(
++            child: _MistBlob(size: 320, color: tokens.blobWarm),
++          ),
++        ),
++        child,
++      ],
++    );
++  }
++}
++
++class _MistBlob extends StatelessWidget {
++  const _MistBlob({required this.size, required this.color});
++
++  final double size;
++  final Color color;
++
++  @override
++  Widget build(BuildContext context) {
++    return RepaintBoundary(
++      child: SizedBox(
++        width: size,
++        height: size,
++        child: DecoratedBox(
++          decoration: BoxDecoration(
++            shape: BoxShape.circle,
++            gradient: RadialGradient(
++              colors: [color, color.withValues(alpha: 0.0)],
++              stops: const [0.0, 1.0],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/lib/widgets/scaffold.dart b/lib/widgets/scaffold.dart
+index df8bbda7becef9d6254b6401f09cbf1e33b4b066..280d5ea87b2d2cffc0967669bcf87458eb50b376 100644
+--- a/lib/widgets/scaffold.dart
++++ b/lib/widgets/scaffold.dart
+@@ -7,6 +7,7 @@ import 'package:bett_box/models/models.dart';
+ import 'package:bett_box/providers/app.dart';
+ import 'package:bett_box/providers/config.dart';
+ import 'package:bett_box/widgets/fade_box.dart';
++import 'package:bett_box/widgets/mist_glass.dart';
+ import 'package:bett_box/widgets/pop_scope.dart';
+ import 'package:bett_box/widgets/wallpaper.dart';
+ import 'package:material_ui/material_ui.dart';
+@@ -413,19 +414,25 @@ class CommonScaffoldState extends State<CommonScaffold> {
+     return DesktopBackShortcutWrapper(
+       child: Consumer(
+         builder: (context, ref, _) {
+-          final isSolid =
+-              ref.watch(isMobileViewProvider) &&
+-              WallpaperScope.opacityOf(context) == null;
++          final hasWallpaper = WallpaperScope.opacityOf(context) != null;
++          final isSolid = ref.watch(isMobileViewProvider) && !hasWallpaper;
++          final useMistBackground =
++              context.mistGlass != null &&
++              !hasWallpaper &&
++              widget.backgroundColor == null;
+           final actionStyle = ref.watch(
+             themeSettingProvider.select((state) => state.actionStyle),
+           );
+-          return Scaffold(
++          Widget scaffold = Scaffold(
+             appBar: _buildAppBar(actionStyle),
+             body: body,
+             resizeToAvoidBottomInset: true,
+-            backgroundColor:
+-                widget.backgroundColor ??
+-                (isSolid ? context.colorScheme.pageColor : Colors.transparent),
++            backgroundColor: useMistBackground
++                ? Colors.transparent
++                : widget.backgroundColor ??
++                      (isSolid
++                          ? context.colorScheme.pageColor
++                          : Colors.transparent),
+             floatingActionButton:
+                 widget.floatingActionButton ??
+                 ValueListenableBuilder<Widget?>(
+@@ -439,6 +446,10 @@ class CommonScaffoldState extends State<CommonScaffold> {
+                   },
+                 ),
+           );
++          if (useMistBackground) {
++            scaffold = MistPageBackground(child: scaffold);
++          }
++          return scaffold;
+         },
+       ),
+     );
+@@ -503,7 +514,8 @@ class _ScrollEdgeFadeState extends ConsumerState<_ScrollEdgeFade> {
+   Widget build(BuildContext context) {
+     final color =
+         widget.backgroundColor ??
+-        (ref.watch(isMobileViewProvider) &&
++        (context.mistGlass == null &&
++                ref.watch(isMobileViewProvider) &&
+                 WallpaperScope.opacityOf(context) == null
+             ? context.colorScheme.pageColor
+             : null);
+diff --git a/lib/widgets/widgets.dart b/lib/widgets/widgets.dart
+index b2548788dca0bd1cba8b9e0f2e90b1dbc0443ba7..39097033b04159848dfbee393d3c386dbb9e3537 100644
+--- a/lib/widgets/widgets.dart
++++ b/lib/widgets/widgets.dart
+@@ -31,6 +31,7 @@ export 'subscription_info_view.dart';
+ export 'text.dart';
+ export 'donut_chart.dart';
+ export 'activate_box.dart';
++export 'mist_glass.dart';
+ export 'wallpaper.dart';
+ export 'wave.dart';
+ export 'scroll.dart';
+diff --git a/test/ui_style_config_test.dart b/test/ui_style_config_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0f8972c518a3aacc3a77b0faea735fc59afc907
+--- /dev/null
++++ b/test/ui_style_config_test.dart
+@@ -0,0 +1,26 @@
++import 'package:bett_box/enum/enum.dart';
++import 'package:bett_box/models/config.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('ThemeProps uiStyle defaults to mistGlass and persists', () {
++    const classic = ThemeProps(uiStyle: UiStyle.classic);
++    expect(classic.toJson()['uiStyle'], 'classic');
++
++    expect(ThemeProps.fromJson(<String, dynamic>{}).uiStyle, UiStyle.mistGlass);
++    expect(
++      ThemeProps.fromJson(<String, dynamic>{'uiStyle': 'classic'}).uiStyle,
++      UiStyle.classic,
++    );
++    expect(
++      ThemeProps.fromJson(
++        <String, dynamic>{'uiStyle': 'notARealStyle'},
++      ).uiStyle,
++      UiStyle.mistGlass,
++    );
++    expect(
++      classic.copyWith(uiStyle: UiStyle.mistGlass).uiStyle,
++      UiStyle.mistGlass,
++    );
++  });
++}
+diff --git a/test/widgets/mist_glass_style_test.dart b/test/widgets/mist_glass_style_test.dart
+new file mode 100644
+index 0000000000000000000000000000000000000000..998155dbf7fea13b57675ccd27563271cf7cce40
+--- /dev/null
++++ b/test/widgets/mist_glass_style_test.dart
+@@ -0,0 +1,181 @@
++import 'dart:ui' as ui;
++
++import 'package:bett_box/common/common.dart';
++import 'package:bett_box/enum/enum.dart';
++import 'package:bett_box/models/models.dart';
++import 'package:bett_box/providers/providers.dart';
++import 'package:bett_box/widgets/card.dart';
++import 'package:bett_box/widgets/wallpaper.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++
++class _FakeWallpaper extends Wallpaper {
++  _FakeWallpaper(this.frame);
++
++  final WallpaperFrame? frame;
++
++  @override
++  WallpaperFrame? build() => frame;
++}
++
++class _FakeThemeSetting extends ThemeSetting {
++  @override
++  ThemeProps build() => const ThemeProps();
++
++  @override
++  void onUpdate(ThemeProps value) {}
++}
++
++ui.Image _testImage() {
++  final recorder = ui.PictureRecorder();
++  final canvas = ui.Canvas(recorder);
++  canvas.drawRect(
++    const ui.Rect.fromLTWH(0, 0, 1, 1),
++    ui.Paint()..color = const ui.Color(0xFFDDEBFF),
++  );
++  return recorder.endRecording().toImageSync(1, 1);
++}
++
++WallpaperFrame _frame(ui.Image image, double opacity) => (
++  image: image,
++  focus: const Offset(0.5, 0.5),
++  page: const Color(0xFFDDEBFF),
++  stops: const <WallpaperStop>[],
++  title: 0,
++  opacity: opacity,
++  sidebar: (
++    opacity: opacity,
++    limit: minWallpaperOpacity,
++    card: 0.6,
++    mist: const <Color>[],
++  ),
++  navBar: opacity,
++  veil: 0,
++  floors: (title: 0, opacity: minWallpaperOpacity, veil: 0.6),
++);
++
++ColorScheme _scheme() =>
++    ColorScheme.fromSeed(seedColor: const Color(0xFF1A67F0));
++
++Widget _cardApp({
++  required ColorScheme scheme,
++  required bool mist,
++  required ui.Image image,
++  double? wallpaperOpacity,
++}) {
++  final theme = ThemeData(
++    colorScheme: scheme,
++    extensions: [if (mist) MistGlassTokens.fromScheme(scheme)],
++  );
++  final app = MaterialApp(
++    theme: theme,
++    home: Scaffold(
++      body: Center(
++        child: SizedBox(
++          width: 220,
++          height: 80,
++          child: CommonCard(onPressed: () {}, child: const SizedBox.expand()),
++        ),
++      ),
++    ),
++  );
++  if (wallpaperOpacity == null) {
++    return ProviderScope(child: app);
++  }
++  final frame = _frame(image, wallpaperOpacity);
++  return ProviderScope(
++    overrides: [wallpaperProvider.overrideWith(() => _FakeWallpaper(frame))],
++    child: WallpaperScope(child: app),
++  );
++}
++
++({Color? background, Color? border}) _cardStyle(WidgetTester tester) {
++  final button = tester.widget<OutlinedButton>(
++    find.descendant(
++      of: find.byType(CommonCard),
++      matching: find.byType(OutlinedButton),
++    ),
++  );
++  final states = const <WidgetState>{};
++  return (
++    background: button.style?.backgroundColor?.resolve(states),
++    border: button.style?.side?.resolve(states)?.color,
++  );
++}
++
++void main() {
++  testWidgets('雾光玻璃卡片在有壁纸时仍使用玻璃填充和玻璃描边', (tester) async {
++    final image = _testImage();
++    addTearDown(image.dispose);
++    final scheme = _scheme();
++    final tokens = MistGlassTokens.fromScheme(scheme);
++
++    await tester.pumpWidget(
++      _cardApp(
++        scheme: scheme,
++        mist: true,
++        image: image,
++        wallpaperOpacity: 0.78,
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    final style = _cardStyle(tester);
++    expect(style.background, tokens.glassFill);
++    expect(style.border, tokens.glassBorder);
++  });
++
++  testWidgets('经典卡片在有壁纸时保持原半透明卡片外观', (tester) async {
++    final image = _testImage();
++    addTearDown(image.dispose);
++    final scheme = _scheme();
++
++    await tester.pumpWidget(
++      _cardApp(
++        scheme: scheme,
++        mist: false,
++        image: image,
++        wallpaperOpacity: 0.78,
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    final style = _cardStyle(tester);
++    expect(style.background, scheme.cardColor.withValues(alpha: 0.78));
++    expect(style.border, WallpaperScope.borderSideOf(scheme).color);
++  });
++
++  testWidgets('无壁纸时雾光玻璃卡片也使用玻璃填充', (tester) async {
++    final image = _testImage();
++    addTearDown(image.dispose);
++    final scheme = _scheme();
++    final tokens = MistGlassTokens.fromScheme(scheme);
++
++    await tester.pumpWidget(_cardApp(scheme: scheme, mist: true, image: image));
++    await tester.pumpAndSettle();
++
++    expect(_cardStyle(tester).background, tokens.glassFill);
++  });
++
++  test('切换 UiStyle 会更新 themeSettingProvider 的状态', () {
++    final container = ProviderContainer(
++      overrides: [themeSettingProvider.overrideWith(_FakeThemeSetting.new)],
++    );
++    addTearDown(container.dispose);
++    final subscription = container.listen(themeSettingProvider, (_, _) {});
++    addTearDown(subscription.close);
++
++    expect(container.read(themeSettingProvider).uiStyle, UiStyle.mistGlass);
++
++    container
++        .read(themeSettingProvider.notifier)
++        .updateState((state) => state.copyWith(uiStyle: UiStyle.classic));
++    expect(container.read(themeSettingProvider).uiStyle, UiStyle.classic);
++
++    container
++        .read(themeSettingProvider.notifier)
++        .updateState((state) => state.copyWith(uiStyle: UiStyle.mistGlass));
++    expect(container.read(themeSettingProvider).uiStyle, UiStyle.mistGlass);
++  });
++}
