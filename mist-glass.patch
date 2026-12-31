@@ -914,6 +914,15 @@ index eab3eb2..f33c5a4 100644
      final factor = score / 100;
      return LayoutBuilder(
        builder: (context, constraints) {
+@@ -109,7 +114,7 @@ class IpRiskScoreBar extends StatelessWidget {
+                   child: Container(
+                     width: width,
+                     height: 6,
+-                    decoration: const BoxDecoration(gradient: gradient),
++                    decoration: BoxDecoration(gradient: gradient),
+                   ),
+                 ),
+               ),
 @@ -121,7 +126,7 @@ class IpRiskScoreBar extends StatelessWidget {
                    decoration: BoxDecoration(
                      shape: BoxShape.circle,
